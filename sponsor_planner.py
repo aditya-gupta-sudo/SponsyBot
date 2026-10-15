@@ -2,165 +2,206 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from dotenv import load_dotenv
-from google import genai
+from tavily import TavilyClient
 
 
-# Load environment variables from the project root.
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+TAVILY_API_KEY = os.getenv("TAVILY_API_KEY")
 
-if not GEMINI_API_KEY:
+if not TAVILY_API_KEY:
     raise RuntimeError(
-        "GEMINI_API_KEY is missing from the project .env file."
+        "TAVILY_API_KEY is missing from the project .env file."
     )
 
-client = genai.Client(api_key=GEMINI_API_KEY)
+client = TavilyClient(api_key=TAVILY_API_KEY)
 
 
-def generate_sponsor_plan(event: dict) -> dict:
+def normalize_url(url: str) -> str:
+    """Normalize a URL for deduplication."""
+
+    parts = urlsplit(url.strip())
+
+    # Remove fragments and trailing slashes to reduce duplicate URLs.
+    path = parts.path.rstrip("/")
+
+    return urlunsplit((
+        parts.scheme.lower(),
+        parts.netloc.lower(),
+        path,
+        parts.query,
+        "",
+    ))
+
+
+def research_sponsor_plan(
+    plan: dict,
+    max_queries: int = 6,
+    max_results_per_query: int = 5,
+) -> dict:
     """
-    Generate audience-aware sponsor categories and search queries.
+    Run a limited number of Tavily searches from a Gemini sponsor plan.
 
-    This function does not search the web, rank companies, or save data.
-    It only creates a search plan from a saved event.
+    Returns source records with their query, category, title, URL,
+    content snippet, and search score.
+
+    Does not extract or save companies to MySQL.
     """
 
-    # Pass only the event information relevant to sponsor discovery.
-    event_profile = {
-        "event_name": event.get("event_name"),
-        "college": event.get("college"),
-        "city": event.get("city"),
-        "state": event.get("state"),
-        "event_date": str(event.get("event_date", "")),
-        "expected_participants": event.get("expected_participants"),
-        "event_type": event.get("event_type"),
-        "description": event.get("description"),
-        "sponsorship_requirements": (
-            event.get("sponsorship_requirements") or []
-        ),
-        "age_groups": event.get("age_groups") or [],
-        "audience_types": event.get("audience_types") or [],
-        "interests": event.get("interests") or [],
-        "geographic_reach": event.get("geographic_reach"),
-        "spending_profile": event.get("spending_profile") or "unknown",
-        "event_format": event.get("event_format"),
-    }
+    if max_queries < 1:
+        raise ValueError("max_queries must be at least 1.")
 
-    prompt = f"""
-You are the sponsor-discovery planning engine for SponsyBot.
-
-Your task is to generate a broad, event-specific web-search plan.
-You are NOT being asked to invent a list of sponsor companies.
-
-SAVED EVENT PROFILE:
-{json.dumps(event_profile, ensure_ascii=False, default=str, indent=2)}
-
-OBJECTIVES:
-1. Match potential sponsors to the actual audience and its interests,
-   not merely to the event type.
-2. Include relevant local businesses as well as larger brands.
-3. Explore less-obvious but defensible opportunities.
-4. Produce search queries that a web-search API can execute directly.
-
-Consider categories where relevant, including:
-- Cafes, restaurants, bakeries and food providers
-- Youth-oriented consumer brands and retailers
-- Coaching institutes and education providers
-- Technology companies, developer platforms and cloud providers
-- Gaming, sports, fitness and entertainment businesses
-- Bookstores, stationery, printing and electronics shops
-- Banks, coworking spaces, transport and other local businesses
-
-These are examples, not mandatory categories.
-Choose categories based on the supplied event profile.
-Do not include irrelevant categories merely to fill a list.
-
-RULES:
-- Use the supplied city and state for local searches.
-- Use the audience profile to explain category relevance.
-- Never invent missing demographics, interests, budgets or attendance.
-- Treat spending_profile="unknown" as unknown.
-- Do not claim that a business sponsors events unless evidence exists.
-- Search for previous sponsorships and partnership programs where useful,
-  but do not exclude businesses simply because such evidence is unavailable.
-- Include both cash and in-kind opportunities when relevant.
-- Queries must name a business category or concrete search target.
-- Prefer diverse queries over repetitive variations.
-- Do not generate company names as if they were verified prospects.
-- Generate 5 to 8 useful categories, each with 2 to 3 distinct queries.
-
-Return ONLY valid JSON in this exact structure:
-{{
-  "event_name": "name of the supplied event",
-  "categories": [
-    {{
-      "name": "Sponsor category",
-      "reason": "Why this category may fit this event's audience",
-      "possible_contributions": [
-        "Cash",
-        "Food vouchers"
-      ],
-      "queries": [
-        "Specific web search query 1",
-        "Specific web search query 2"
-      ]
-    }}
-  ]
-}}
-"""
-
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt,
-        config={
-            "response_mime_type": "application/json",
-        },
-    )
-
-    response_text = response.text
-
-    if not response_text:
-        raise RuntimeError("Gemini returned an empty response.")
-
-    try:
-        plan = json.loads(response_text)
-    except json.JSONDecodeError as error:
-        raise RuntimeError(
-            "Gemini did not return valid JSON."
-        ) from error
-
-    # Basic validation before this plan is used by another service.
-    if not isinstance(plan, dict):
-        raise ValueError("The sponsor plan must be a JSON object.")
+    if max_results_per_query < 1:
+        raise ValueError("max_results_per_query must be at least 1.")
 
     categories = plan.get("categories")
 
-    if not isinstance(categories, list) or not categories:
-        raise ValueError(
-            "The sponsor plan must contain at least one category."
-        )
+    if not isinstance(categories, list):
+        raise ValueError("The sponsor plan must contain categories.")
+
+    all_sources = {}
+    search_log = []
+    searches_run = 0
 
     for category in categories:
-        if not isinstance(category, dict):
-            raise ValueError("Each category must be a JSON object.")
+        if searches_run >= max_queries:
+            break
 
-        for field in ("name", "reason", "possible_contributions", "queries"):
-            if field not in category:
-                raise ValueError(
-                    f"A category is missing the required field: {field}"
-                )
+        category_name = category.get("name", "Uncategorized")
+        queries = category.get("queries", [])
 
-        if not isinstance(category["queries"], list):
-            raise ValueError("Category queries must be a list.")
+        if not isinstance(queries, list):
+            continue
 
-        if not category["queries"]:
-            raise ValueError(
-                f"Category '{category['name']}' has no search queries."
+        # One query per category in this first version.
+        query = next(
+            (
+                item.strip()
+                for item in queries
+                if isinstance(item, str) and item.strip()
+            ),
+            None,
+        )
+
+        if not query:
+            continue
+
+        print(
+            f"Searching {searches_run + 1}/{max_queries}: "
+            f"{category_name}"
+        )
+        print(f"Query: {query}")
+
+        try:
+            response = client.search(
+                query=query,
+                search_depth="basic",
+                max_results=max_results_per_query,
+                include_answer=False,
+                include_raw_content=False,
+                country="india",
+                include_usage=True,
             )
+        except Exception as error:
+            # Keep track of failed queries instead of silently ignoring them.
+            search_log.append({
+                "category": category_name,
+                "query": query,
+                "status": "failed",
+                "error": str(error),
+            })
+            searches_run += 1
+            print(f"Search failed: {error}\n")
+            continue
 
-    return plan
+        searches_run += 1
+        result_count = 0
+
+        for result in response.get("results", []):
+            url = result.get("url", "").strip()
+
+            if not url:
+                continue
+
+            normalized = normalize_url(url)
+
+            if normalized in all_sources:
+                # Preserve all queries/categories that found the same URL.
+                source = all_sources[normalized]
+
+                if query not in source["matched_queries"]:
+                    source["matched_queries"].append(query)
+
+                if category_name not in source["categories"]:
+                    source["categories"].append(category_name)
+
+                continue
+
+            all_sources[normalized] = {
+                "title": result.get("title", ""),
+                "url": url,
+                "content": result.get("content", ""),
+                "score": result.get("score"),
+                "published_date": result.get("published_date"),
+                "categories": [category_name],
+                "matched_queries": [query],
+            }
+
+            result_count += 1
+
+        search_log.append({
+            "category": category_name,
+            "query": query,
+            "status": "success",
+            "results_received": len(response.get("results", [])),
+            "new_unique_sources": result_count,
+            "usage": response.get("usage"),
+        })
+
+        print(f"Results received: {len(response.get('results', []))}")
+        print(f"New unique sources: {result_count}\n")
+
+    return {
+        "event_name": plan.get("event_name"),
+        "searches_run": searches_run,
+        "unique_source_count": len(all_sources),
+        "sources": list(all_sources.values()),
+        "search_log": search_log,
+    }
+
+
+if __name__ == "__main__":
+    # Convenience test: use the plan generated by sponsor_planner.py.
+    plan_file = BASE_DIR / "sponsor_plan_test.json"
+
+    if not plan_file.exists():
+        raise FileNotFoundError(
+            "sponsor_plan_test.json not found. "
+            "Run tests/test_sponsor_planner.py first."
+        )
+
+    with plan_file.open("r", encoding="utf-8") as file:
+        sponsor_plan = json.load(file)
+
+    research = research_sponsor_plan(
+        sponsor_plan,
+        max_queries=6,
+        max_results_per_query=5,
+    )
+
+    output_file = BASE_DIR / "research_results_test.json"
+
+    output_file.write_text(
+        json.dumps(research, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print("\n--- Research summary ---")
+    print(f"Event: {research['event_name']}")
+    print(f"Searches run: {research['searches_run']}")
+    print(f"Unique sources: {research['unique_source_count']}")
+    print(f"Saved to: {output_file}")

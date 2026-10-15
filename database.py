@@ -196,3 +196,137 @@ def get_event_by_id(event_id, user_id):
 
     finally:
         connection.close()
+
+def save_company_candidates(event_id, candidates):
+    """
+    Save extracted sponsor candidates and their evidence.
+
+    Args:
+        event_id: Existing event ID in the events table.
+        candidates: List of candidate dictionaries from
+                    company_candidates_test.json.
+
+    Returns:
+        A summary of the number of candidates processed.
+    """
+
+    if not isinstance(candidates, list):
+        raise ValueError("candidates must be a list")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        # Confirm that the event exists before saving candidates.
+        cursor.execute(
+            "SELECT event_id FROM events WHERE event_id = %s",
+            (event_id,)
+        )
+
+        if cursor.fetchone() is None:
+            raise ValueError(f"Event ID {event_id} does not exist")
+
+        saved_count = 0
+        skipped_count = 0
+
+        for candidate in candidates:
+            company_name = (candidate.get("company_name") or "").strip()
+            source_url = (candidate.get("source_url") or "").strip()
+
+            # Both fields are necessary for a useful candidate record.
+            if not company_name or not source_url:
+                skipped_count += 1
+                continue
+
+            website = candidate.get("website")
+            industry = candidate.get("industry")
+
+            # 1. Insert the company if it does not already exist.
+            # The UNIQUE constraint on company_name prevents duplicates.
+            cursor.execute(
+                """
+                INSERT INTO companies (company_name, website, industry)
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    company_id = LAST_INSERT_ID(company_id),
+                    website = COALESCE(VALUES(website), website),
+                    industry = COALESCE(VALUES(industry), industry)
+                """,
+                (company_name, website, industry)
+            )
+
+            company_id = cursor.lastrowid
+
+            # 2. Link the company to this event.
+            # Keep existing status and human ranking if the relationship
+            # already exists. Convert ORGANIZER to BOTH when AI also finds it.
+            cursor.execute(
+                """
+                INSERT INTO event_companies (
+                    event_id,
+                    company_id,
+                    discovery_source,
+                    ai_score,
+                    status
+                )
+                VALUES (%s, %s, 'AI', NULL, 'DISCOVERED')
+                ON DUPLICATE KEY UPDATE
+                    discovery_source = CASE
+                        WHEN discovery_source = 'ORGANIZER' THEN 'BOTH'
+                        ELSE discovery_source
+                    END
+                """,
+                (event_id, company_id)
+            )
+
+            # 3. Store the evidence associated with this candidate.
+            cursor.execute(
+                """
+                INSERT INTO company_research_sources (
+                    event_id,
+                    company_id,
+                    source_url,
+                    source_title,
+                    evidence_snippet,
+                    research_type
+                )
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    source_title = COALESCE(
+                        VALUES(source_title), source_title
+                    ),
+                    evidence_snippet = COALESCE(
+                        VALUES(evidence_snippet), evidence_snippet
+                    ),
+                    research_type = COALESCE(
+                        VALUES(research_type), research_type
+                    )
+                """,
+                (
+                    event_id,
+                    company_id,
+                    source_url,
+                    candidate.get("source_title"),
+                    candidate.get("evidence_snippet"),
+                    candidate.get("evidence_type")
+                )
+            )
+
+            saved_count += 1
+
+        # All inserts and updates succeed together, or are rolled back.
+        connection.commit()
+
+        return {
+            "event_id": event_id,
+            "saved_count": saved_count,
+            "skipped_count": skipped_count
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
