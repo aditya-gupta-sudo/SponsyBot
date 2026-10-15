@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SponsyBot | Events</title>
+    <link rel="stylesheet" href="/static/style.css?v=4">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <a class="brand" href="/">
+                <span class="brand-mark">✦</span>
+                <span>SponsyBot</span>
+            </a>
+
+            <p class="nav-caption">WORKSPACE</p>
+
+            <nav class="navigation">
+                <a class="nav-link" href="/">⌂ Home</a>
+                <a class="nav-link" href="/events">▦ Events</a>
+                <a class="nav-link" href="/sponsors">⌕ Sponsor Discovery</a>
+                <a class="nav-link" href="/pipeline">▤ Sponsor Pipeline</a>
+                <a class="nav-link" href="/email-studio">✉ Email Studio</a>
+                <a class="nav-link" href="/outreach">↗ Outreach Tracking</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="avatar">A</div>
+                <div>
+                    <strong>Organizer</strong>
+                    <small>Local workspace</small>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <span class="workspace-label">SPONSORSHIP WORKSPACE</span>
+            </header>
+
+            <div class="page-content">
+                <section class="welcome-section">
+                    <div>
+                        <p class="eyebrow">EVENT MANAGEMENT</p>
+                        <h1>Your <span>Events</span></h1>
+                        <p class="welcome-description">
+                            View your saved events and manage their sponsorship activity.
+                        </p>
+                    </div>
+
+                    <a class="button button-primary" href="/">
+                        + Create Event
+                    </a>
+                </section>
+
+                <section class="stats-grid">
+                    <article class="stat-card">
+                        <div class="stat-icon blue">▦</div>
+                        <div>
+                            <p>Total Events</p>
+                            <h2 id="totalEvents">—</h2>
+                            <small>All saved events</small>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon green">✓</div>
+                        <div>
+                            <p>Past Events</p>
+                            <h2 id="pastEventsCount">—</h2>
+                            <small>Events before today</small>
+                        </div>
+                    </article>
+
+                    <article class="stat-card">
+                        <div class="stat-icon orange">◷</div>
+                        <div>
+                            <p>Upcoming Events</p>
+                            <h2 id="upcomingEventsCount">—</h2>
+                            <small>Events today or later</small>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="section-block panel">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Saved Events</h2>
+                            <p>Select a category to filter your events.</p>
+                        </div>
+                    </div>
+
+                    <div class="event-tabs">
+                        <button class="event-tab active"
+                                data-filter="all" type="button">
+                            All Events
+                        </button>
+
+                        <button class="event-tab"
+                                data-filter="past" type="button">
+                            Past Events
+                        </button>
+
+                        <button class="event-tab"
+                                data-filter="upcoming" type="button">
+                            Upcoming Events
+                        </button>
+                    </div>
+
+                    <p id="eventsMessage" role="status" aria-live="polite">
+                        Loading events...
+                    </p>
+
+                    <div class="table-wrapper">
+                        <table class="events-table">
+                            <thead>
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Location</th>
+                                    <th>Date</th>
+                                    <th>Event Type</th>
+                                    <th>Participants</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="eventsTableBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <footer class="page-footer">
+                    <strong>SponsyBot</strong>
+                    <span>Sponsorship management workspace</span>
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/events.js?v=1"></script>
+</body>
+</html>

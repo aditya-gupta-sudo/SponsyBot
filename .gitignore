@@ -1,0 +1,33 @@
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+venv/
+.venv/
+
+# Python cache and compiled files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local generated output
+sponsor_plan_test.json
+
+# Logs
+*.log
+
+# Local database files and exports
+*.sqlite
+*.sqlite3
+*.db
+*.sql
+*.dump
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

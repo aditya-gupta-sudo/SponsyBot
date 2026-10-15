@@ -1,0 +1,431 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SponsyBot | Dashboard</title>
+
+    <!-- The version query helps avoid an old cached stylesheet. -->
+    <link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <a class="brand" href="#home">
+                <span class="brand-mark">✦</span>
+                <span>SponsyBot</span>
+            </a>
+
+            <p class="nav-caption">WORKSPACE</p>
+            <nav class="navigation">
+                <a class="nav-link" href="/"><span class="nav-icon">⌂</span> Home</a>
+                <a class="nav-link" href="/events"><span class="nav-icon">▦</span> Events</a>
+                <a class="nav-link" href="/sponsors"><span class="nav-icon">⌕</span> Sponsor Discovery</a>
+                <a class="nav-link" href="/pipeline"><span class="nav-icon">▤</span> Sponsor Pipeline</a>
+                <a class="nav-link" href="/email-studio"><span class="nav-icon">✉</span> Email Studio</a>
+                <a class="nav-link" href="/outreach"><span class="nav-icon">↗</span> Outreach Tracking</a>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="avatar">A</div>
+                <div>
+                    <strong>Organizer</strong>
+                    <small>Local workspace</small>
+                </div>
+            </div>
+        </aside>
+
+        <main class="main-content" id="home">
+            <header class="topbar">
+                <label class="search-box">
+                    <span>⌕</span>
+                    <input type="search"
+                           placeholder="Search events, companies, or sponsors..."
+                           aria-label="Search">
+                </label>
+                <span class="workspace-label">SPONSORSHIP WORKSPACE</span>
+            </header>
+
+            <div class="page-content">
+                <section class="welcome-section">
+                    <div>
+                        <p class="eyebrow">YOUR WORKSPACE</p>
+                        <h1>Welcome to <span>SponsyBot</span></h1>
+                        <p class="welcome-description">
+                            Plan events. Discover sponsors. Build partnerships.
+                        </p>
+                    </div>
+                    <div class="ai-badge">
+                        <span>✦</span> AI-powered sponsorship management
+                    </div>
+                </section>
+
+                <section class="stats-grid" aria-label="Dashboard statistics">
+                    <article class="stat-card">
+                        <div class="stat-icon blue">▦</div>
+                        <div>
+                            <p>Total Events</p>
+                            <h2>—</h2>
+                            <small>Events in your workspace</small>
+                        </div>
+                    </article>
+                    <article class="stat-card">
+                        <div class="stat-icon green">▤</div>
+                        <div>
+                            <p>Companies Found</p>
+                            <h2>—</h2>
+                            <small>Potential sponsors discovered</small>
+                        </div>
+                    </article>
+                    <article class="stat-card">
+                        <div class="stat-icon orange">♧</div>
+                        <div>
+                            <p>In Pipeline</p>
+                            <h2>—</h2>
+                            <small>Companies being considered</small>
+                        </div>
+                    </article>
+                    <article class="stat-card">
+                        <div class="stat-icon purple">✉</div>
+                        <div>
+                            <p>Emails Sent</p>
+                            <h2>—</h2>
+                            <small>Approved outreach emails</small>
+                        </div>
+                    </article>
+                </section>
+
+                <section class="hero-panel">
+                    <div class="hero-copy">
+                        <p class="eyebrow">WORK SMARTER WITH AI</p>
+                        <h2>Turn your events into opportunities.</h2>
+                        <p>
+                            Discover relevant companies, evaluate sponsor fit,
+                            and organize your outreach from one workspace.
+                        </p>
+                        <a class="button button-primary" href="#events">
+                            Create an event <span>→</span>
+                        </a>
+                    </div>
+                    <div class="hero-art" aria-hidden="true">
+                        <div class="hero-orbit"></div>
+                        <div class="hero-star">✦</div>
+                        <span class="floating-label">Sponsor Fit</span>
+                    </div>
+                </section>
+
+                <section class="section-block">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Quick Actions</h2>
+                            <p>Get started with your sponsorship workflow.</p>
+                        </div>
+                    </div>
+
+                    <div class="actions-grid">
+                        <a class="action-card" href="#events">
+                            <div class="action-icon blue">＋</div>
+                            <h3>Create Event</h3>
+                            <p>Add event details and sponsorship requirements.</p>
+                            <span class="action-link">Create Event →</span>
+                        </a>
+                        <a class="action-card" href="#sponsors">
+                            <div class="action-icon green">⌕</div>
+                            <h3>Discover Sponsors</h3>
+                            <p>Find companies that fit your event.</p>
+                            <span class="action-link">Find Companies →</span>
+                        </a>
+                        <a class="action-card" href="#pipeline">
+                            <div class="action-icon orange">▤</div>
+                            <h3>Manage Pipeline</h3>
+                            <p>Review and select promising companies.</p>
+                            <span class="action-link">View Pipeline →</span>
+                        </a>
+                        <a class="action-card" href="#email-studio">
+                            <div class="action-icon purple">✉</div>
+                            <h3>Email Studio</h3>
+                            <p>Prepare personalized sponsorship emails.</p>
+                            <span class="action-link">Open Email Studio →</span>
+                        </a>
+                    </div>
+                </section>
+
+                <section class="section-block panel" id="events">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Create an Event</h2>
+                            <p>Enter your details to begin finding sponsors.</p>
+                        </div>
+                        <span class="section-tag">EVENT SETUP</span>
+                    </div>
+
+                    <form id="eventForm">
+                        <div class="form-grid">
+                            <label class="form-field">
+                                Event Name
+                                <input type="text" id="eventName"
+                                       placeholder="e.g. ACM Hackathon" required>
+                            </label>
+                            <label class="form-field">
+                                College / Organization
+                                <input type="text" id="college"
+                                       placeholder="e.g. SVNIT" required>
+                            </label>
+                            <label class="form-field">
+                                City
+                                <input type="text" id="city"
+                                       placeholder="e.g. Surat" required>
+                            </label>
+                            <label class="form-field">
+                                State
+                                <input type="text" id="state"
+                                       placeholder="e.g. Gujarat" required>
+                            </label>
+                            <label class="form-field">
+                                Event Date
+                                <input type="date" id="eventDate" required>
+                            </label>
+                            <label class="form-field">
+                                Expected Participants
+                                <input type="number" id="participants" min="1"
+                                       placeholder="e.g. 500" required>
+                            </label>
+                            <label class="form-field full-width">
+                                Event Type
+                                <select id="eventType" required>
+                                    <option value="">Select event type</option>
+                                    <option value="Hackathon">Hackathon</option>
+                                    <option value="Technical Fest">Technical Fest</option>
+                                    <option value="Cultural Fest">Cultural Fest</option>
+                                    <option value="Sports Event">Sports Event</option>
+                                    <option value="Workshop">Workshop</option>
+                                    <option value="Conference">Conference</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </label>
+                            <label class="form-field full-width">
+                                Event Description
+                                <textarea id="description" rows="4"
+                                          placeholder="Describe your event..."
+                                          required></textarea>
+                            </label>
+                        </div>
+                        
+                        <fieldset class="sponsorship-options">
+                            <legend>Audience Profile</legend>
+                            <p>Describe the people your event is intended to reach.</p>
+
+                            <div class="form-grid">
+
+                                <div class="form-field full-width">
+                                    <span>Age Groups</span>
+                                    <div class="checkbox-grid">
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="age_groups" value="16-18">
+                                            16–18
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="age_groups" value="18-22">
+                                            18–22
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="age_groups" value="23-30">
+                                            23–30
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="age_groups" value="30+">
+                                            30+
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="age_groups" value="Unknown">
+                                            Unknown
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="form-field full-width">
+                                    <span>Audience Types</span>
+                                    <div class="checkbox-grid">
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="College students">
+                                            College students
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="School students">
+                                            School students
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="Working professionals">
+                                            Working professionals
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="Entrepreneurs">
+                                            Entrepreneurs
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="Families">
+                                            Families
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="audience_types" value="Competitive-exam aspirants">
+                                            Competitive-exam aspirants
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="form-field full-width">
+                                    <span>Audience Interests</span>
+                                    <div class="checkbox-grid">
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Technology">
+                                            Technology
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Gaming">
+                                            Gaming
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Fitness">
+                                            Fitness
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Food">
+                                            Food
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Career development">
+                                            Career development
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Entertainment">
+                                            Entertainment
+                                        </label>
+                                        <label class="checkbox-option">
+                                            <input type="checkbox" name="interests" value="Finance">
+                                            Finance
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <label class="form-field">
+                                    Geographic Reach
+                                    <select id="geographicReach">
+                                        <option value="">Unknown</option>
+                                        <option value="Host college">Host college</option>
+                                        <option value="Nearby colleges">Nearby colleges</option>
+                                        <option value="Across the city">Across the city</option>
+                                        <option value="Across the state">Across the state</option>
+                                        <option value="Across India">Across India</option>
+                                        <option value="International">International</option>
+                                    </select>
+                                </label>
+
+                                <label class="form-field">
+                                    Audience Spending Profile
+                                    <select id="spendingProfile">
+                                        <option value="unknown">Unknown</option>
+                                        <option value="low">Low</option>
+                                        <option value="moderate">Moderate</option>
+                                        <option value="high">High</option>
+                                    </select>
+                                </label>
+
+                                <label class="form-field full-width">
+                                    Event Format
+                                    <select id="eventFormat">
+                                        <option value="">Unknown</option>
+                                        <option value="on-campus">On-campus</option>
+                                        <option value="off-campus">Off-campus</option>
+                                        <option value="online">Online</option>
+                                        <option value="hybrid">Hybrid</option>
+                                    </select>
+                                </label>
+
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="sponsorship-options">
+                            <legend>Sponsorship Requirements</legend>
+                            <p>Select every type of support your event needs.</p>
+                            <div class="checkbox-grid">
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="sponsorship" value="Cash">
+                                    Cash
+                                </label>
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="sponsorship" value="Goodies">
+                                    Goodies
+                                </label>
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="sponsorship" value="Food">
+                                    Food
+                                </label>
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="sponsorship" value="Infrastructure">
+                                    Infrastructure
+                                </label>
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="sponsorship" value="Cloud Credits">
+                                    Cloud Credits
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div class="form-footer">
+                            <p>Every sponsor recommendation will be reviewed before outreach.</p>
+                            <button type="submit" class="button button-primary">
+                                Create Event <span>→</span>
+                            </button>
+                        </div>
+                        <div id="eventResult" role="status" aria-live="polite"></div>
+                    </form>
+                </section>
+
+                <section class="section-block panel placeholder" id="sponsors">
+                    <div class="placeholder-icon">⌕</div>
+                    <div>
+                        <h2>Sponsor Discovery</h2>
+                        <p>Company research, evidence, and sponsor-fit analysis.</p>
+                        <span class="section-tag">PLANNED FEATURE</span>
+                    </div>
+                </section>
+
+                <section class="section-block panel placeholder" id="pipeline">
+                    <div class="placeholder-icon">▤</div>
+                    <div>
+                        <h2>Sponsor Pipeline</h2>
+                        <p>Review company rankings and select sponsors to approach.</p>
+                        <span class="section-tag">PLANNED FEATURE</span>
+                    </div>
+                </section>
+
+                <section class="section-block panel placeholder" id="email-studio">
+                    <div class="placeholder-icon">✉</div>
+                    <div>
+                        <h2>Email Studio</h2>
+                        <p>Draft, edit, and approve emails before sending.</p>
+                        <span class="section-tag">PLANNED FEATURE</span>
+                    </div>
+                </section>
+
+                <section class="section-block panel placeholder" id="outreach">
+                    <div class="placeholder-icon">↗</div>
+                    <div>
+                        <h2>Outreach Tracking</h2>
+                        <p>Track sent emails, replies, follow-ups, and outcomes.</p>
+                        <span class="section-tag">PLANNED FEATURE</span>
+                    </div>
+                </section>
+
+                <footer class="page-footer">
+                    <strong>SponsyBot</strong>
+                    <span>Sponsorship management workspace</span>
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/script.js?v=4"></script>
+</body>
+</html>
