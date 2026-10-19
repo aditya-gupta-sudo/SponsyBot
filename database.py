@@ -330,3 +330,392 @@ def save_company_candidates(event_id, candidates):
 
     finally:
         connection.close()
+
+
+def get_event_candidates(event_id, user_id):
+    """Retrieve saved sponsor candidates and their research evidence."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        query = """
+            SELECT
+                c.company_id,
+                c.company_name,
+                c.website,
+                c.industry,
+                ec.discovery_source,
+                ec.ai_score,
+                ec.human_rank,
+                ec.status,
+                crs.source_url,
+                crs.source_title,
+                crs.evidence_snippet,
+                crs.research_type
+            FROM events AS e
+            JOIN event_companies AS ec
+                ON ec.event_id = e.event_id
+            JOIN companies AS c
+                ON c.company_id = ec.company_id
+            LEFT JOIN company_research_sources AS crs
+                ON crs.event_id = ec.event_id
+                AND crs.company_id = ec.company_id
+            WHERE e.event_id = %s
+              AND e.user_id = %s
+            ORDER BY c.company_name, crs.source_id
+        """
+
+        cursor.execute(query, (event_id, user_id))
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+
+def update_event(event_id, user_id, event):
+    """Update an event only if it belongs to the specified user."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor()
+
+        # Confirm ownership before updating.
+        cursor.execute(
+            """
+            SELECT event_id
+            FROM events
+            WHERE event_id = %s AND user_id = %s
+            LIMIT 1
+            """,
+            (event_id, user_id),
+        )
+
+        if cursor.fetchone() is None:
+            return False
+
+        query = """
+            UPDATE events
+            SET
+                event_name = %s,
+                college = %s,
+                city = %s,
+                state = %s,
+                event_date = %s,
+                expected_participants = %s,
+                event_type = %s,
+                description = %s,
+                sponsorship_requirements = %s,
+                age_groups = %s,
+                audience_types = %s,
+                interests = %s,
+                geographic_reach = %s,
+                spending_profile = %s,
+                event_format = %s
+            WHERE event_id = %s AND user_id = %s
+        """
+
+        values = (
+            event.event_name,
+            event.college,
+            event.city,
+            event.state,
+            event.event_date,
+            event.expected_participants,
+            event.event_type,
+            event.description,
+            ", ".join(event.sponsorship_requirements),
+            json.dumps(event.age_groups),
+            json.dumps(event.audience_types),
+            json.dumps(event.interests),
+            event.geographic_reach,
+            event.spending_profile,
+            event.event_format,
+            event_id,
+            user_id,
+        )
+
+        cursor.execute(query, values)
+        connection.commit()
+
+        return True
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def get_sponsor_history(event_id, company_id, user_id):
+    """Get workspace event appearances and sponsorship-related evidence."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        # Confirm that this company belongs to the requested event
+        # and that the event belongs to this user.
+        cursor.execute(
+            """
+            SELECT c.company_name
+            FROM events AS e
+            JOIN event_companies AS ec
+                ON ec.event_id = e.event_id
+            JOIN companies AS c
+                ON c.company_id = ec.company_id
+            WHERE e.event_id = %s
+              AND e.user_id = %s
+              AND c.company_id = %s
+            LIMIT 1
+            """,
+            (event_id, user_id, company_id),
+        )
+
+        company = cursor.fetchone()
+
+        if company is None:
+            return None
+
+        # Other events in this user's workspace where this company appeared.
+        cursor.execute(
+            """
+            SELECT
+                e.event_id,
+                e.event_name,
+                e.event_date,
+                ec.discovery_source,
+                ec.status
+            FROM events AS e
+            JOIN event_companies AS ec
+                ON ec.event_id = e.event_id
+            WHERE ec.company_id = %s
+              AND e.user_id = %s
+              AND e.event_id <> %s
+            ORDER BY e.event_date DESC, e.event_id DESC
+            """,
+            (company_id, user_id, event_id),
+        )
+
+        previous_events = cursor.fetchall()
+
+        # Research records explicitly classified as sponsorship-related.
+        cursor.execute(
+            """
+            SELECT
+                crs.event_id AS research_event_id,
+                e.event_name AS research_event_name,
+                crs.source_title,
+                crs.source_url,
+                crs.evidence_snippet,
+                crs.research_type
+            FROM company_research_sources AS crs
+            JOIN events AS e
+                ON e.event_id = crs.event_id
+            WHERE crs.company_id = %s
+              AND e.user_id = %s
+              AND LOCATE(
+                    'sponsor',
+                    LOWER(COALESCE(crs.research_type, ''))
+                ) > 0
+            ORDER BY crs.source_id DESC
+            """,
+            (company_id, user_id),
+        )
+
+        sponsorship_evidence = cursor.fetchall()
+
+        return {
+            "company_name": company["company_name"],
+            "previous_events": previous_events,
+            "sponsorship_evidence": sponsorship_evidence,
+        }
+
+    finally:
+        connection.close()
+
+
+def get_sponsor_directory(
+    user_id,
+    search=None,
+    industry=None,
+    sort_by="name",
+):
+    """List distinct sponsors across this user's events."""
+
+    allowed_sorts = {
+        "name": "c.company_name ASC",
+        "name_desc": "c.company_name DESC",
+        "industry": "c.industry ASC, c.company_name ASC",
+        "events": "event_count DESC, c.company_name ASC",
+        "recent": "latest_event_date DESC, c.company_name ASC",
+    }
+
+    order_clause = allowed_sorts.get(sort_by)
+    if order_clause is None:
+        raise ValueError("Unsupported sponsor sort order.")
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        query = """
+            SELECT
+                c.company_id,
+                c.company_name,
+                c.website,
+                c.industry,
+                COUNT(DISTINCT e.event_id) AS event_count,
+                MAX(e.event_date) AS latest_event_date,
+                GROUP_CONCAT(
+                    DISTINCT ec.status
+                    ORDER BY ec.status
+                    SEPARATOR ', '
+                ) AS statuses,
+                COUNT(
+                    DISTINCT CASE
+                        WHEN LOCATE(
+                            'sponsor',
+                            LOWER(COALESCE(crs.research_type, ''))
+                        ) > 0
+                        THEN crs.source_id
+                    END
+                ) AS sponsorship_evidence_count
+            FROM companies AS c
+            JOIN event_companies AS ec
+                ON ec.company_id = c.company_id
+            JOIN events AS e
+                ON e.event_id = ec.event_id
+            LEFT JOIN company_research_sources AS crs
+                ON crs.event_id = ec.event_id
+               AND crs.company_id = ec.company_id
+            WHERE e.user_id = %s
+        """
+
+        values = [user_id]
+
+        if search and search.strip():
+            query += """
+                AND (
+                    c.company_name LIKE %s
+                    OR COALESCE(c.industry, '') LIKE %s
+                    OR COALESCE(c.website, '') LIKE %s
+                )
+            """
+            pattern = f"%{search.strip()}%"
+            values.extend([pattern, pattern, pattern])
+
+        if industry and industry.strip():
+            query += " AND COALESCE(c.industry, '') = %s "
+            values.append(industry.strip())
+
+        query += f"""
+            GROUP BY
+                c.company_id,
+                c.company_name,
+                c.website,
+                c.industry
+            ORDER BY {order_clause}
+        """
+
+        cursor.execute(query, tuple(values))
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+
+def get_sponsor_global_history(company_id, user_id):
+    """Return a company's event appearances and research in this workspace."""
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.cursor(dictionary=True)
+
+        cursor.execute(
+            """
+            SELECT
+                c.company_id,
+                c.company_name,
+                c.website,
+                c.industry
+            FROM companies AS c
+            WHERE c.company_id = %s
+              AND EXISTS (
+                  SELECT 1
+                  FROM event_companies AS ec
+                  JOIN events AS e
+                    ON e.event_id = ec.event_id
+                  WHERE ec.company_id = c.company_id
+                    AND e.user_id = %s
+              )
+            LIMIT 1
+            """,
+            (company_id, user_id),
+        )
+
+        company = cursor.fetchone()
+
+        if company is None:
+            return None
+
+        cursor.execute(
+            """
+            SELECT
+                e.event_id,
+                e.event_name,
+                e.event_date,
+                e.event_type,
+                ec.discovery_source,
+                ec.status
+            FROM event_companies AS ec
+            JOIN events AS e
+                ON e.event_id = ec.event_id
+            WHERE ec.company_id = %s
+              AND e.user_id = %s
+            ORDER BY e.event_date DESC, e.event_id DESC
+            """,
+            (company_id, user_id),
+        )
+
+        event_history = cursor.fetchall()
+
+        cursor.execute(
+            """
+            SELECT
+                crs.event_id AS research_event_id,
+                e.event_name AS research_event_name,
+                crs.source_title,
+                crs.source_url,
+                crs.evidence_snippet,
+                crs.research_type
+            FROM company_research_sources AS crs
+            JOIN events AS e
+                ON e.event_id = crs.event_id
+            WHERE crs.company_id = %s
+              AND e.user_id = %s
+              AND LOCATE(
+                    'sponsor',
+                    LOWER(COALESCE(crs.research_type, ''))
+                ) > 0
+            ORDER BY crs.source_id DESC
+            """,
+            (company_id, user_id),
+        )
+
+        evidence = cursor.fetchall()
+
+        return {
+            "company": company,
+            "event_history": event_history,
+            "sponsorship_evidence": evidence,
+        }
+
+    finally:
+        connection.close()
